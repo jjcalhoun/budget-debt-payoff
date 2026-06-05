@@ -1,0 +1,12 @@
+{
+  "name": "budget-debt-planner",
+  "version": "1.0.0",
+  "description": "A personal budget tracker and debt paydown planner — single-page static app.",
+  "private": true,
+  "scripts": {
+    "dev": "npx serve .",
+    "start": "npx serve ."
+  },
+  "keywords": ["budget", "debt", "finance", "planner", "tracker"],
+  "license": "MIT"
+}

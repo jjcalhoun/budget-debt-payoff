@@ -1,0 +1,1224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+<meta name="theme-color" content="#1c1a17"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="description" content="A personal budget tracker and debt paydown planner with avalanche projections, savings and investment growth, and net worth charts."/>
+<title>Budget &amp; Debt Planner</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+:root{
+  --bg:#f7f6f2;--surface:#ffffff;--border:#e8e5de;--border2:#d4cfc4;
+  --text:#1c1a17;--muted:#8a8070;
+  --accent:#2d5a3d;--accent-lt:#e8f0eb;
+  --red:#c0392b;--red-lt:#fdf0ee;
+  --blue:#2f6db0;--blue-lt:#eaf2fb;
+  --amber:#b8860b;--amber-lt:#fdf8ed;
+  --purple:#6a4d9c;--purple-lt:#f0ebf8;
+  --mono:'DM Mono',monospace;--sans:'DM Sans',sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);background:var(--bg);color:var(--text);font-size:14px;line-height:1.5;min-height:100vh}
+
+/* ── Top nav ── */
+.topnav{
+  background:var(--text);color:#f7f6f2;padding:0 1.5rem;height:56px;
+  display:flex;align-items:center;gap:1.5rem;position:sticky;top:0;z-index:50;
+}
+.topnav .brand{font-family:var(--mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#a09880}
+.nav-tabs{display:flex;gap:4px;margin-left:auto}
+.nav-tab{
+  font-family:var(--sans);font-size:13px;font-weight:500;padding:7px 16px;border-radius:7px;
+  background:none;border:1px solid transparent;color:#8a8070;cursor:pointer;transition:.15s;
+}
+.nav-tab.active{background:#2a2824;color:#f0ede6;border-color:#3a3830}
+.nav-tab:hover:not(.active){color:#c0bcb4}
+
+/* Mobile controls — hidden on desktop, shown via media query */
+.hamburger{display:none;background:none;border:none;color:#c0bcb4;font-size:20px;cursor:pointer;padding:4px 8px;margin-right:4px;border-radius:6px}
+.hamburger:hover{background:#2a2824}
+.drawer-backdrop{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:60;opacity:0;transition:opacity .25s}
+.drawer-backdrop.show{display:block;opacity:1}
+.fab{display:none;position:fixed;bottom:1.5rem;right:1.5rem;width:56px;height:56px;border-radius:50%;background:var(--accent);color:#fff;border:none;font-size:28px;line-height:1;cursor:pointer;box-shadow:0 4px 16px rgba(45,90,61,.4);z-index:40;align-items:center;justify-content:center;transition:transform .1s}
+.fab:active{transform:scale(.92)}
+
+.view{display:none}
+.view.active{display:block}
+
+/* ── TRACKER layout ── */
+.app{display:grid;grid-template-columns:280px 1fr;min-height:calc(100vh - 56px)}
+.sidebar{background:var(--text);color:#f7f6f2;padding:2rem 1.5rem;display:flex;flex-direction:column;gap:2rem;position:sticky;top:56px;height:calc(100vh - 56px);overflow-y:auto}
+.sidebar h2{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#5a5750;margin-bottom:.75rem;font-weight:500}
+.stat-block{display:flex;flex-direction:column;gap:.4rem}
+.stat-item{display:flex;justify-content:space-between;align-items:baseline}
+.stat-label{font-size:12px;color:#7a7670}
+.stat-val{font-family:var(--mono);font-size:15px;font-weight:500}
+.stat-val.green{color:#6dbf8b}.stat-val.red{color:#e07060}
+.sidebar-divider{height:1px;background:#2e2c28}
+
+.form-group{margin-bottom:1rem}
+.form-group label{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#5a5750;margin-bottom:.4rem;font-weight:500}
+.form-group input,.form-group select{width:100%;background:#2a2824;border:1px solid #3a3830;border-radius:6px;padding:8px 10px;color:#f0ede6;font-family:var(--sans);font-size:13px;outline:none;transition:border-color .15s}
+.form-group input:focus,.form-group select:focus{border-color:#6dbf8b}
+.form-group input::placeholder{color:#5a5750}
+.form-group select option{background:#1c1a17}
+
+.btn-add{width:100%;background:#2d5a3d;color:#e8f5ec;border:none;border-radius:6px;padding:10px;font-family:var(--sans);font-size:13px;font-weight:500;cursor:pointer;letter-spacing:.02em;transition:background .15s,transform .1s;margin-top:.5rem}
+.btn-add:hover{background:#3a7050}
+.btn-add:active{transform:scale(.98)}
+
+.sidebar-tabs{display:flex;gap:4px;margin-bottom:1.25rem}
+.stab{flex:1;font-family:var(--sans);font-size:11px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;padding:6px 4px;border-radius:6px;border:1px solid #3a3830;background:none;color:#5a5750;cursor:pointer;transition:.15s}
+.stab.active{background:#2a2824;color:#d0ccc4;border-color:#5a5750}
+.stab:hover:not(.active){background:#252320;color:#8a8070}
+.form-panel{display:none}.form-panel.active{display:block}
+
+.cat-list{display:flex;flex-direction:column;gap:6px}
+.cat-item{display:flex;align-items:center;gap:8px}
+.cat-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.cat-item-name{font-size:12px;color:#a09880;flex:1}
+.cat-item-amt{font-family:var(--mono);font-size:12px;color:#d0ccc4}
+
+.main{padding:2rem;overflow-y:auto}
+.top-bar{display:flex;align-items:center;justify-content:space-between;margin-bottom:2rem}
+.top-bar h1{font-size:22px;font-weight:600;letter-spacing:-.02em}
+.month-nav{display:flex;align-items:center;gap:10px}
+.month-nav button{background:var(--surface);border:1px solid var(--border);border-radius:6px;width:30px;height:30px;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;transition:background .1s}
+.month-nav button:hover{background:var(--border)}
+.month-label{font-family:var(--mono);font-size:13px;color:var(--muted);min-width:110px;text-align:center}
+
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:2rem}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:1.1rem 1.25rem}
+.card .c-label{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:6px;font-weight:500}
+.card .c-val{font-family:var(--mono);font-size:22px;font-weight:500}
+.card.green{background:var(--accent-lt);border-color:#c0d8c8}.card.green .c-val{color:var(--accent)}
+.card.red{background:var(--red-lt);border-color:#f0ccc8}.card.red .c-val{color:var(--red)}
+
+.section-title{font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:1rem}
+.bar-chart{margin-bottom:2rem}
+.bar-row{display:grid;grid-template-columns:130px 1fr 80px;align-items:center;gap:12px;margin-bottom:8px}
+.bar-name{font-size:13px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar-track{height:7px;background:var(--border);border-radius:4px;overflow:hidden}
+.bar-fill{height:100%;border-radius:4px;transition:width .4s cubic-bezier(.4,0,.2,1)}
+.bar-amt{font-family:var(--mono);font-size:12px;color:var(--muted);text-align:right}
+
+.txn-section,.recur-panel,.debt-panel{background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-bottom:2rem}
+.txn-header,.recur-panel-header,.debt-panel-header{display:flex;align-items:center;justify-content:space-between;padding:1rem 1.25rem;border-bottom:1px solid var(--border)}
+.txn-header h3,.recur-panel-header h3,.debt-panel-header h3{font-size:13px;font-weight:600}
+.filter-row{display:flex;gap:8px}
+.filter-row select,.filter-row input{font-family:var(--sans);font-size:12px;padding:5px 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);outline:none;cursor:pointer}
+.filter-row input{width:160px}
+
+table{width:100%;border-collapse:collapse}
+thead th{font-size:11px;font-weight:500;color:var(--muted);text-align:left;padding:9px 1.25rem;letter-spacing:.06em;text-transform:uppercase;background:#faf9f7;border-bottom:1px solid var(--border)}
+tbody td{padding:10px 1.25rem;border-bottom:1px solid #f5f3ef;vertical-align:middle}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:#faf9f7}
+.td-date{font-family:var(--mono);font-size:12px;color:var(--muted);white-space:nowrap}
+.td-name{font-size:13px;font-weight:500}
+.td-note{font-size:12px;color:var(--muted);margin-top:1px}
+.td-cat span{font-size:11px;padding:2px 9px;border-radius:20px;font-weight:500;background:var(--bg);color:var(--muted);white-space:nowrap}
+.td-amt{font-family:var(--mono);font-size:14px;font-weight:500;text-align:right}
+.td-amt.out{color:var(--red)}.td-amt.inc{color:var(--accent)}
+.td-del{text-align:center;width:36px}
+.td-del button{background:none;border:none;cursor:pointer;color:#ccc;font-size:16px;line-height:1;border-radius:4px;padding:2px 5px;transition:color .1s,background .1s}
+.td-del button:hover{color:var(--red);background:var(--red-lt)}
+.empty-state{padding:3rem;text-align:center;color:var(--muted);font-size:13px}
+.empty-state p{margin-top:.5rem;font-size:12px}
+.recur-badge{display:inline-block;font-size:10px;padding:1px 6px;border-radius:20px;background:#eef4ff;color:#3a6abf;margin-left:6px;font-weight:500;vertical-align:middle}
+
+.recur-list,.debt-list{padding:.5rem 0}
+.recur-row{display:grid;grid-template-columns:1fr 90px 100px 110px 70px;align-items:center;gap:8px;padding:9px 1.25rem;border-bottom:1px solid #f5f3ef}
+.recur-row:last-child{border-bottom:none}
+.recur-row-name{font-size:13px;font-weight:500}
+.recur-row-sub{font-size:11px;color:var(--muted);margin-top:1px}
+.recur-row-amt.out{font-family:var(--mono);font-size:13px;color:var(--red)}
+.recur-row-amt.inc{font-family:var(--mono);font-size:13px;color:var(--accent)}
+.recur-row-freq{font-size:12px;color:var(--muted)}
+.recur-row-next{font-family:var(--mono);font-size:11px;color:var(--muted)}
+.debt-row{display:grid;grid-template-columns:1fr 110px 90px 90px 36px;align-items:center;gap:8px;padding:8px 1.25rem;border-bottom:1px solid #f5f3ef}
+.debt-row:last-child{border-bottom:none}
+.debt-row-name{font-size:13px;font-weight:500}
+.debt-row-bal{font-family:var(--mono);font-size:13px;color:var(--red)}
+.debt-row-rate,.debt-row-min{font-family:var(--mono);font-size:13px;color:var(--muted)}
+.debt-add-row,.recur-toggle-wrap{display:grid;grid-template-columns:1fr 110px 90px 90px 36px;gap:8px;padding:10px 1.25rem;background:#faf9f7;border-top:1px solid var(--border);align-items:center}
+.debt-add-row input{font-family:var(--sans);font-size:12px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);width:100%;outline:none;color:var(--text)}
+.debt-add-row input:focus{border-color:var(--accent)}
+.btn-sm{background:var(--text);color:var(--bg);border:none;border-radius:6px;padding:6px 10px;cursor:pointer;font-size:18px;line-height:1;display:flex;align-items:center;justify-content:center;transition:opacity .1s}
+.btn-sm:hover{opacity:.75}
+.btn-sm.danger{background:var(--red-lt);color:var(--red)}
+.btn-sm.danger:hover{background:var(--red);color:#fff}
+.recur-toggle{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);cursor:pointer}
+.recur-toggle input{accent-color:var(--accent)}
+
+/* ── PLANNER layout ── */
+.pwrap{max-width:1080px;margin:0 auto;padding:2rem 1.5rem 4rem}
+.page-head{margin-bottom:1.5rem}
+.page-head h1{font-size:24px;font-weight:600;letter-spacing:-.02em;margin-bottom:.35rem}
+.page-head p{color:var(--muted);font-size:14px;max-width:660px}
+.note-bar{background:var(--blue-lt);border:1px solid #c4ddf5;border-radius:10px;padding:.75rem 1rem;font-size:13px;color:#1e4a78;margin-bottom:2rem;display:flex;gap:8px;align-items:flex-start}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+/* ════════ MOBILE ════════ */
+@media(max-width:760px){
+  .topnav{padding:0 .85rem;gap:.5rem}
+  .topnav .brand{font-size:10px;letter-spacing:.08em}
+  .hamburger{display:block}
+  .nav-tab{padding:6px 11px;font-size:12px}
+  .nav-tabs{gap:2px}
+
+  /* Tracker: sidebar becomes a slide-in drawer */
+  .app{display:block}
+  .sidebar{
+    position:fixed;top:0;left:0;height:100vh;width:84%;max-width:320px;z-index:70;
+    transform:translateX(-100%);transition:transform .28s cubic-bezier(.4,0,.2,1);
+    padding-top:1.25rem;gap:1.5rem;box-shadow:2px 0 20px rgba(0,0,0,.3)
+  }
+  .sidebar.open{transform:translateX(0)}
+  .main{padding:1.1rem}
+  .top-bar{flex-wrap:wrap;gap:.75rem}
+  .top-bar h1{font-size:19px}
+  .fab{display:flex}
+
+  /* Cards & grids stack */
+  .cards{grid-template-columns:1fr 1fr;gap:8px}
+  .card .c-val{font-size:18px}
+  .grid2{grid-template-columns:1fr}
+  .grid3{grid-template-columns:1fr 1fr}
+  .inline-fields{flex-direction:column;gap:0}
+
+  /* Charts shorter on mobile */
+  .chart-box{height:240px}
+
+  /* Tables scroll horizontally instead of squishing */
+  .txn-section .td-name{font-size:12px}
+  table{min-width:420px}
+  #txn-body{overflow-x:auto;-webkit-overflow-scrolling:touch}
+
+  /* Bar chart rows: tighter label column */
+  .bar-row{grid-template-columns:90px 1fr 64px;gap:8px}
+
+  /* Debt & recurring rows reflow to two columns w/ wrap */
+  .debt-row,.recur-row{grid-template-columns:1fr auto;gap:6px 10px;row-gap:4px}
+  .debt-row>*,.recur-row>*{min-width:0}
+  .debt-add-row{grid-template-columns:1fr 1fr;gap:8px}
+  .debt-add-row input:nth-child(1){grid-column:1/-1}
+  .debt-head-row,.debt-row>span:nth-child(n+2):not(:last-child){display:none}
+
+  /* Planner debt input rows stack a bit */
+  .debt-input-row{grid-template-columns:1fr 1fr 1fr auto;gap:6px}
+  .debt-input-row input:nth-child(1){grid-column:1/-1}
+
+  /* Bigger touch targets */
+  .btn-sm,.icon-btn{min-width:34px;min-height:34px}
+  .nav-tab{min-height:34px}
+
+  .pwrap{padding:1.1rem 1rem 5rem}
+  .page-head h1{font-size:20px}
+  .alloc-legend{gap:10px;font-size:11px}
+  .chart-legend{gap:10px;font-size:11px}
+}
+
+@media(max-width:420px){
+  .cards{grid-template-columns:1fr 1fr}
+  .grid3{grid-template-columns:1fr}
+  .nav-tab{padding:6px 9px;font-size:11px}
+  .topnav .brand{display:none}
+}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:12px;margin-bottom:1.5rem;overflow:hidden}
+.panel-head{padding:1rem 1.25rem;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:12px}
+.panel-head h2{font-size:14px;font-weight:600}
+.panel-head .sub{font-size:12px;color:var(--muted)}
+.panel-body{padding:1.25rem}
+.section-label{font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:.85rem}
+.field{margin-bottom:1rem}
+.field label{display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:.35rem;font-weight:500}
+.field input,.field select{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:9px 11px;font-family:var(--sans);font-size:14px;color:var(--text);outline:none;transition:border-color .15s}
+.field input:focus,.field select:focus{border-color:var(--accent)}
+.field .hint{font-size:11px;color:var(--muted);margin-top:.3rem}
+.prefill-btn{font-size:10px;font-weight:500;letter-spacing:.03em;color:var(--blue);background:var(--blue-lt);border:1px solid #c4ddf5;border-radius:20px;padding:1px 8px;cursor:pointer;margin-left:6px;vertical-align:middle;text-transform:none}
+.prefill-btn:hover{background:#dceaf8}
+.inline-fields{display:flex;gap:10px}
+.inline-fields .field{flex:1}
+.range-row{display:flex;align-items:center;gap:12px;margin-bottom:.5rem}
+.range-row label{font-size:13px;color:var(--text);min-width:120px}
+.range-row input[type=range]{flex:1;accent-color:var(--accent)}
+.range-row .rval{font-family:var(--mono);font-size:13px;font-weight:500;min-width:48px;text-align:right}
+.alloc-bar{display:flex;height:30px;border-radius:8px;overflow:hidden;margin:.75rem 0 .25rem;border:1px solid var(--border)}
+.alloc-seg{display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:500;color:#fff;transition:width .3s;min-width:0;white-space:nowrap;overflow:hidden}
+.alloc-legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:.5rem}
+.alloc-legend span{display:flex;align-items:center;gap:5px}
+.lg-dot{width:9px;height:9px;border-radius:2px;flex-shrink:0}
+.debt-input-row{display:grid;grid-template-columns:1fr 100px 80px 90px 32px;gap:8px;align-items:center;margin-bottom:8px}
+.debt-input-row input{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:7px 9px;font-size:13px;font-family:var(--sans);outline:none;color:var(--text)}
+.debt-input-row input:focus{border-color:var(--accent)}
+.debt-head-row{display:grid;grid-template-columns:1fr 100px 80px 90px 32px;gap:8px;margin-bottom:6px}
+.debt-head-row span{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.icon-btn{background:none;border:none;cursor:pointer;color:#ccc;font-size:17px;border-radius:5px;padding:3px 6px;transition:.1s}
+.icon-btn:hover{color:var(--red);background:var(--red-lt)}
+.add-link{font-size:13px;color:var(--accent);background:none;border:1px solid #c0d8c8;border-radius:7px;padding:6px 14px;cursor:pointer;margin-top:4px}
+.add-link:hover{background:var(--accent-lt)}
+.metric{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:1.1rem 1.25rem}
+.metric .m-label{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px;font-weight:500}
+.metric .m-val{font-family:var(--mono);font-size:21px;font-weight:500}
+.metric .m-sub{font-size:11px;color:var(--muted);margin-top:3px}
+.metric.green .m-val{color:var(--accent)}.metric.red .m-val{color:var(--red)}
+.metric.blue .m-val{color:var(--blue)}.metric.purple .m-val{color:var(--purple)}
+.metric.amber .m-val{color:var(--amber)}
+.chart-box{position:relative;width:100%;height:320px}
+.chart-legend{display:flex;flex-wrap:wrap;gap:14px;margin-bottom:12px;font-size:12px;color:var(--muted)}
+.chart-legend span{display:flex;align-items:center;gap:5px}
+.cl-line{width:18px;height:0;border-top:2px solid;flex-shrink:0}
+.cl-dash{width:18px;height:0;border-top:2px dashed;flex-shrink:0}
+.tl-row{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid #f3f1ec}
+.tl-row:last-child{border-bottom:none}
+.tl-rank{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:500;flex-shrink:0;background:var(--bg);color:var(--muted)}
+.tl-rank.first{background:#fdf0ee;color:var(--red)}
+.tl-name{font-size:13px;font-weight:500}
+.tl-meta{font-size:12px;color:var(--muted);margin-top:1px}
+.tl-right{margin-left:auto;text-align:right}
+.tl-when{font-family:var(--mono);font-size:13px;font-weight:500}
+.tl-dur{font-size:11px;color:var(--muted)}
+.warn{background:var(--amber-lt);border:1px solid #f0dfa0;border-radius:8px;padding:10px 14px;font-size:13px;color:#7a5a08;margin-bottom:1rem;display:flex;gap:8px;align-items:flex-start}
+
+.toast{position:fixed;bottom:2rem;right:2rem;background:var(--text);color:var(--bg);padding:10px 18px;border-radius:8px;font-size:13px;opacity:0;transform:translateY(10px);transition:opacity .25s,transform .25s;pointer-events:none;z-index:999}
+.toast.show{opacity:1;transform:none}
+</style>
+</head>
+<body>
+
+<!-- ── TOP NAV ── -->
+<div class="topnav">
+  <button class="hamburger" id="hamburger" onclick="toggleDrawer()" aria-label="Open menu">☰</button>
+  <span class="brand">Budget &amp; Debt Planner</span>
+  <div class="nav-tabs">
+    <button class="nav-tab active" id="nav-tracker" onclick="switchView('tracker')">Tracker</button>
+    <button class="nav-tab" id="nav-planner" onclick="switchView('planner')">Debt planner</button>
+  </div>
+</div>
+<div class="drawer-backdrop" id="drawer-backdrop" onclick="closeDrawer()"></div>
+
+<!-- ══════════ TRACKER VIEW ══════════ -->
+<div class="view active" id="view-tracker">
+<div class="app">
+  <aside class="sidebar">
+    <div>
+      <h2>This month</h2>
+      <div class="stat-block">
+        <div class="stat-item"><span class="stat-label">Income</span><span class="stat-val green" id="sb-income">$0.00</span></div>
+        <div class="stat-item"><span class="stat-label">Spending</span><span class="stat-val red" id="sb-spend">$0.00</span></div>
+        <div class="stat-item"><span class="stat-label">Net</span><span class="stat-val" id="sb-net">$0.00</span></div>
+      </div>
+    </div>
+    <div class="sidebar-divider"></div>
+    <div>
+      <h2>Add transaction</h2>
+      <div class="sidebar-tabs">
+        <button class="stab active" id="tab-onetime-btn" onclick="switchFormTab('onetime')">One-time</button>
+        <button class="stab" id="tab-recurring-btn" onclick="switchFormTab('recurring')">Recurring</button>
+      </div>
+      <div class="form-panel active" id="form-onetime">
+        <div class="form-group"><label>Date</label><input type="date" id="f-date"/></div>
+        <div class="form-group"><label>Description</label><input type="text" id="f-name" placeholder="e.g. Kroger, Netflix…"/></div>
+        <div class="form-group"><label>Amount ($)</label><input type="number" id="f-amount" placeholder="0.00" step="0.01" min="0"/></div>
+        <div class="form-group"><label>Type</label><select id="f-type"><option value="debit">Debit (spending)</option><option value="credit">Credit (income)</option></select></div>
+        <div class="form-group"><label>Category</label><select id="f-category">
+          <option>Housing</option><option>Food &amp; Groceries</option><option>Transportation</option><option>Utilities</option><option>Insurance</option><option>Healthcare</option><option>Entertainment</option><option>Shopping</option><option>Subscriptions</option><option>Child Support</option><option>Debt Payment</option><option>Savings</option><option>Income</option><option>Other</option>
+        </select></div>
+        <div class="form-group"><label>Note (optional)</label><input type="text" id="f-note" placeholder="Optional note…"/></div>
+        <button class="btn-add" onclick="addTransaction()">+ Add transaction</button>
+      </div>
+      <div class="form-panel" id="form-recurring">
+        <div class="form-group"><label>Description</label><input type="text" id="r-name" placeholder="e.g. Rent, Paycheck…"/></div>
+        <div class="form-group"><label>Amount ($)</label><input type="number" id="r-amount" placeholder="0.00" step="0.01" min="0"/></div>
+        <div class="form-group"><label>Type</label><select id="r-type"><option value="debit">Debit (spending)</option><option value="credit">Credit (income)</option></select></div>
+        <div class="form-group"><label>Category</label><select id="r-category">
+          <option>Housing</option><option>Food &amp; Groceries</option><option>Transportation</option><option>Utilities</option><option>Insurance</option><option>Healthcare</option><option>Entertainment</option><option>Shopping</option><option>Subscriptions</option><option>Child Support</option><option>Debt Payment</option><option>Savings</option><option>Income</option><option>Other</option>
+        </select></div>
+        <div class="form-group"><label>Frequency</label><select id="r-freq"><option value="weekly">Weekly</option><option value="biweekly">Every 2 weeks</option><option value="monthly" selected>Monthly</option><option value="yearly">Yearly</option></select></div>
+        <div class="form-group"><label>Start date</label><input type="date" id="r-start"/></div>
+        <div class="form-group"><label>Note (optional)</label><input type="text" id="r-note" placeholder="Optional note…"/></div>
+        <button class="btn-add" onclick="addRecurring()">+ Save recurring</button>
+      </div>
+    </div>
+    <div class="sidebar-divider"></div>
+    <div><h2>Top categories</h2><div class="cat-list" id="sb-cats"></div></div>
+  </aside>
+
+  <main class="main">
+    <div class="top-bar">
+      <h1 id="page-title">Monthly Budget</h1>
+      <div class="month-nav">
+        <button onclick="changeMonth(-1)">&#8592;</button>
+        <span class="month-label" id="month-label"></span>
+        <button onclick="changeMonth(1)">&#8594;</button>
+      </div>
+    </div>
+
+    <div class="cards">
+      <div class="card green"><div class="c-label">Income</div><div class="c-val" id="c-income">$0.00</div></div>
+      <div class="card red"><div class="c-label">Spending</div><div class="c-val" id="c-spend">$0.00</div></div>
+      <div class="card" id="net-card"><div class="c-label">Net</div><div class="c-val" id="c-net">$0.00</div></div>
+      <div class="card"><div class="c-label">Transactions</div><div class="c-val" id="c-count">0</div></div>
+    </div>
+
+    <div class="bar-chart"><div class="section-title">Spending by category</div><div id="bar-rows"></div></div>
+
+    <div class="recur-panel">
+      <div class="recur-panel-header"><h3>Recurring transactions</h3>
+        <label class="recur-toggle"><input type="checkbox" id="recur-auto-apply" onchange="toggleAutoApply()" checked/> Auto-apply to current month</label>
+      </div>
+      <div id="recur-list"><div class="empty-state"><p>Save a recurring transaction using the sidebar form to see it here.</p></div></div>
+    </div>
+
+    <div class="debt-panel">
+      <div class="debt-panel-header"><h3>Debt tracker</h3><span style="font-size:12px;color:var(--muted)">Shared with the planner · avalanche order</span></div>
+      <div class="debt-list" id="debt-list"><div class="empty-state"><p>Add debts below to track balances.</p></div></div>
+      <div class="debt-add-row">
+        <input type="text" id="d-name" placeholder="Debt name (e.g. Chase Sapphire)"/>
+        <input type="number" id="d-balance" placeholder="Balance $" step="1" min="0"/>
+        <input type="number" id="d-rate" placeholder="APR %" step="0.1" min="0"/>
+        <input type="number" id="d-min" placeholder="Min pmt $" step="1" min="0"/>
+        <button class="btn-sm" onclick="addDebtTracker()" title="Add debt">+</button>
+      </div>
+    </div>
+
+    <div class="txn-section">
+      <div class="txn-header"><h3>Transactions</h3>
+        <div class="filter-row">
+          <input type="text" id="search" placeholder="Search…" oninput="renderTracker()"/>
+          <select id="filter-cat" onchange="renderTracker()"><option value="">All categories</option></select>
+          <select id="filter-type" onchange="renderTracker()"><option value="">All types</option><option value="debit">Debits</option><option value="credit">Credits</option></select>
+        </div>
+      </div>
+      <div id="txn-body"></div>
+    </div>
+  </main>
+</div>
+</div>
+
+<!-- ══════════ PLANNER VIEW ══════════ -->
+<div class="view" id="view-planner">
+<div class="pwrap">
+  <div class="page-head">
+    <h1>Debt paydown planner</h1>
+    <p>Model how your debts, savings, and investments evolve month by month. Set how to split your surplus, choose growth rates, and see your debt-free date and net worth trajectory.</p>
+  </div>
+  <div class="note-bar"><span>↪</span><div>Debts are shared with your tracker — edit them in either place. Set your monthly expenses manually here. Everything saves in your browser.</div></div>
+
+  <div class="grid2">
+    <div class="panel">
+      <div class="panel-head"><h2>Monthly cash flow</h2><span class="sub">pre-filled from recurring transactions</span></div>
+      <div class="panel-body">
+        <div class="inline-fields">
+          <div class="field">
+            <label>Monthly income <button class="prefill-btn" id="income-refresh" onclick="pullRecurring('income')" title="Use recurring income">↻ recurring</button></label>
+            <input type="number" id="p-income" value="4500" step="100" oninput="onCashflowInput('income')"/>
+            <div class="hint" id="income-hint"></div>
+          </div>
+          <div class="field">
+            <label>Monthly expenses <button class="prefill-btn" id="expenses-refresh" onclick="pullRecurring('expenses')" title="Use recurring expenses">↻ recurring</button></label>
+            <input type="number" id="p-expenses" value="2800" step="100" oninput="onCashflowInput('expenses')"/>
+            <div class="hint" id="expenses-hint">Excludes debt payments</div>
+          </div>
+        </div>
+        <div class="field">
+          <label>Additional monthly income <span style="font-size:10px;font-weight:500;color:var(--amber);background:var(--amber-lt);border:1px solid #f0dfa0;border-radius:20px;padding:1px 8px;margin-left:6px;text-transform:none">what-if</span></label>
+          <input type="number" id="p-extra-income" value="0" step="50" oninput="onCashflowInput('extra')"/>
+          <div class="hint">Side gigs, bonuses, etc. — added on top of monthly income</div>
+        </div>
+        <div class="field" style="margin-bottom:0">
+          <label>Surplus available (auto)</label>
+          <input type="text" id="p-surplus" readonly style="font-family:var(--mono);background:var(--accent-lt);border-color:#c0d8c8;color:var(--accent);font-weight:500"/>
+          <div class="hint">Income + additional − expenses − minimum debt payments</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h2>Starting balances &amp; growth</h2></div>
+      <div class="panel-body">
+        <div class="field"><label>Checking balance</label><input type="number" id="p-chk-bal" value="2000" step="100" oninput="runPlanner()"/><div class="hint">Everyday buffer · not invested</div></div>
+        <div class="inline-fields">
+          <div class="field"><label>Savings balance</label><input type="number" id="p-sav-bal" value="3000" step="100" oninput="runPlanner()"/></div>
+          <div class="field"><label>Savings APY %</label><input type="number" id="p-sav-apy" value="4.0" step="0.1" oninput="runPlanner()"/></div>
+        </div>
+        <div class="inline-fields">
+          <div class="field" style="margin-bottom:0"><label>Investments balance</label><input type="number" id="p-inv-bal" value="5000" step="100" oninput="runPlanner()"/></div>
+          <div class="field" style="margin-bottom:0"><label>Investments return %</label><input type="number" id="p-inv-apy" value="7.0" step="0.1" oninput="runPlanner()"/></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head"><h2>Surplus allocation</h2><span class="sub">How to split your monthly surplus</span></div>
+    <div class="panel-body">
+      <div class="range-row"><label>To savings</label><input type="range" id="pct-sav" min="0" max="100" value="20" step="5" oninput="onAllocChange('sav')"/><span class="rval" id="pct-sav-val">20%</span></div>
+      <div class="range-row"><label>To investments</label><input type="range" id="pct-inv" min="0" max="100" value="15" step="5" oninput="onAllocChange('inv')"/><span class="rval" id="pct-inv-val">15%</span></div>
+      <div class="range-row"><label>To extra debt</label><input type="range" id="pct-debt" min="0" max="100" value="65" step="5" disabled/><span class="rval" id="pct-debt-val">65%</span></div>
+      <div class="alloc-bar" id="alloc-bar"></div>
+      <div class="alloc-legend">
+        <span><span class="lg-dot" style="background:var(--accent)"></span>Savings</span>
+        <span><span class="lg-dot" style="background:var(--purple)"></span>Investments</span>
+        <span><span class="lg-dot" style="background:var(--red)"></span>Extra debt paydown</span>
+      </div>
+      <div style="margin-top:1.25rem;padding-top:1.25rem;border-top:1px solid var(--border)">
+        <div class="section-label">When a debt is paid off</div>
+        <p style="font-size:12px;color:var(--muted)">The freed-up minimum payment rolls into the next-highest-APR debt (avalanche). Your savings &amp; investing percentages keep flowing throughout, and after you're debt-free the freed money redirects to savings.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head"><h2>Debts</h2><span class="sub">Shared with tracker · highest APR first</span></div>
+    <div class="panel-body">
+      <div class="debt-head-row"><span>Name</span><span>Balance $</span><span>APR %</span><span>Min pmt $</span><span></span></div>
+      <div id="planner-debt-inputs"></div>
+      <button class="add-link" onclick="addDebtPlanner()">+ Add debt</button>
+    </div>
+  </div>
+
+  <div id="planner-results"></div>
+</div>
+</div>
+
+<div class="toast" id="toast"></div>
+<button class="fab" id="fab" onclick="openDrawer()" aria-label="Add transaction" title="Add transaction">+</button>
+
+<script>
+// ════════ SHARED STATE ════════
+let transactions = JSON.parse(localStorage.getItem('txns')       || '[]');
+let debts        = JSON.parse(localStorage.getItem('shared_debts') || 'null')
+                || JSON.parse(localStorage.getItem('debts') || 'null')  // migrate old key
+                || [
+  { id:1, name:'Credit card A', balance:4500, rate:22.99, min:90 },
+  { id:2, name:'Credit card B', balance:2200, rate:17.5,  min:50 },
+  { id:3, name:'Car loan',      balance:8000, rate:6.5,   min:180 },
+];
+let recurrings   = JSON.parse(localStorage.getItem('recurrings') || '[]');
+let autoApply    = localStorage.getItem('autoApply') !== 'false';
+
+const now = new Date();
+let viewYear  = now.getFullYear();
+let viewMonth = now.getMonth();
+
+function saveTxns()      { localStorage.setItem('txns', JSON.stringify(transactions)); }
+function saveDebts()     { localStorage.setItem('shared_debts', JSON.stringify(debts)); }
+function saveRecurrings(){ localStorage.setItem('recurrings', JSON.stringify(recurrings)); }
+
+// ════════ PLANNER CHART CONSTANTS (declared early — used during init) ════════
+const PCOLORS=['#c0392b','#2f6db0','#b8860b','#6a4d9c','#1d9e75','#d4537e','#5a5750'];
+const PDASHES=[[],[6,3],[3,3],[8,4],[4,2],[10,3],[2,2]];
+let pcharts={};
+
+// ════════ Shared category list + recurring edit state ════════
+const CATEGORIES=['Housing','Food & Groceries','Transportation','Utilities','Insurance','Healthcare','Entertainment','Shopping','Subscriptions','Child Support','Debt Payment','Savings','Income','Other'];
+let editingRecurId=null;
+let editingTxnId=null;
+let editingDebtId=null;
+
+// Whether the user has manually overridden the planner cash-flow fields
+let incomeOverridden   = localStorage.getItem('planner_income_override')   === 'true';
+let expensesOverridden = localStorage.getItem('planner_expenses_override') === 'true';
+
+// ════════ INIT ════════
+(function init(){
+  const d = new Date();
+  document.getElementById('f-date').value  = d.toISOString().split('T')[0];
+  document.getElementById('r-start').value = d.toISOString().split('T')[0];
+  document.getElementById('recur-auto-apply').checked = autoApply;
+  updateMonthLabel();
+  if(autoApply) applyRecurringsToMonth(viewYear, viewMonth);
+  renderTracker();
+  renderDebtTracker();
+  renderRecurrings();
+  renderPlannerDebtInputs();
+  // Restore any saved cash-flow values, then auto-fill from recurring where not overridden
+  const savedInc=localStorage.getItem('planner_income');
+  const savedExp=localStorage.getItem('planner_expenses');
+  const savedExtra=localStorage.getItem('planner_extra_income');
+  if(savedInc!==null) document.getElementById('p-income').value=savedInc;
+  if(savedExp!==null) document.getElementById('p-expenses').value=savedExp;
+  if(savedExtra!==null) document.getElementById('p-extra-income').value=savedExtra;
+  refreshCashflowPrefill();
+  syncAllocLabels();
+  runPlanner();
+  updateFab();
+})();
+
+// ════════ RECURRING → CASH FLOW ════════
+// Normalize a recurring entry to a monthly-equivalent amount
+function monthlyEquivalent(r){
+  switch(r.freq){
+    case 'weekly':   return r.amount * 52 / 12;
+    case 'biweekly': return r.amount * 26 / 12;
+    case 'yearly':   return r.amount / 12;
+    default:         return r.amount; // monthly
+  }
+}
+function recurringMonthly(type){
+  return recurrings
+    .filter(r=>r.active && r.type===type)
+    .reduce((s,r)=>s+monthlyEquivalent(r),0);
+}
+// Auto-fill non-overridden fields from recurring totals; always refresh the hint text
+function refreshCashflowPrefill(){
+  const incTotal=recurringMonthly('credit');
+  const expTotal=recurringMonthly('debit');
+
+  if(!incomeOverridden && incTotal>0)   document.getElementById('p-income').value=Math.round(incTotal);
+  if(!expensesOverridden && expTotal>0)  document.getElementById('p-expenses').value=Math.round(expTotal);
+
+  document.getElementById('income-hint').textContent =
+    incTotal>0 ? (incomeOverridden?`Manual · recurring totals $${Math.round(incTotal).toLocaleString()}/mo`:`From recurring income`)
+               : `No recurring income set`;
+  document.getElementById('expenses-hint').textContent =
+    expTotal>0 ? (expensesOverridden?`Manual · recurring totals $${Math.round(expTotal).toLocaleString()}/mo · excludes debt`:`From recurring expenses · excludes debt`)
+               : `Excludes debt payments`;
+
+  // Show/hide the refresh buttons (only useful when there's something to pull & field is overridden)
+  document.getElementById('income-refresh').style.display   = (incTotal>0 && incomeOverridden)   ? '' : 'none';
+  document.getElementById('expenses-refresh').style.display = (expTotal>0 && expensesOverridden) ? '' : 'none';
+}
+// User typed in a cash-flow field → mark overridden, persist, recompute
+function onCashflowInput(which){
+  if(which==='income'){
+    incomeOverridden=true; localStorage.setItem('planner_income_override','true');
+    localStorage.setItem('planner_income', document.getElementById('p-income').value);
+  }else if(which==='extra'){
+    localStorage.setItem('planner_extra_income', document.getElementById('p-extra-income').value);
+  }else{
+    expensesOverridden=true; localStorage.setItem('planner_expenses_override','true');
+    localStorage.setItem('planner_expenses', document.getElementById('p-expenses').value);
+  }
+  refreshCashflowPrefill();
+  runPlanner();
+}
+// "↻ recurring" button → drop the override and re-pull from recurring
+function pullRecurring(which){
+  if(which==='income'){
+    incomeOverridden=false;
+    localStorage.removeItem('planner_income_override');
+    localStorage.removeItem('planner_income');
+  }else{
+    expensesOverridden=false;
+    localStorage.removeItem('planner_expenses_override');
+    localStorage.removeItem('planner_expenses');
+  }
+  refreshCashflowPrefill();
+  runPlanner();
+  toast('Pulled from recurring transactions.');
+}
+
+// ════════ MOBILE DRAWER ════════
+function isMobile(){ return window.matchMedia('(max-width:760px)').matches; }
+function openDrawer(){
+  document.querySelector('.sidebar').classList.add('open');
+  document.getElementById('drawer-backdrop').classList.add('show');
+}
+function closeDrawer(){
+  document.querySelector('.sidebar').classList.remove('open');
+  document.getElementById('drawer-backdrop').classList.remove('show');
+}
+function toggleDrawer(){
+  document.querySelector('.sidebar').classList.contains('open') ? closeDrawer() : openDrawer();
+}
+// FAB only makes sense on the tracker view; hide it on the planner
+function updateFab(){
+  const onTracker=document.getElementById('view-tracker').classList.contains('active');
+  document.getElementById('fab').style.display = (isMobile() && onTracker) ? 'flex' : '';
+}
+window.addEventListener('resize', ()=>{ if(!isMobile()) closeDrawer(); updateFab(); });
+
+// ════════ VIEW SWITCH ════════
+function switchView(v){
+  document.getElementById('view-tracker').classList.toggle('active', v==='tracker');
+  document.getElementById('view-planner').classList.toggle('active', v==='planner');
+  document.getElementById('nav-tracker').classList.toggle('active', v==='tracker');
+  document.getElementById('nav-planner').classList.toggle('active', v==='planner');
+  if(v==='planner'){ refreshCashflowPrefill(); renderPlannerDebtInputs(); runPlanner(); }
+  if(v==='tracker'){ renderDebtTracker(); renderTracker(); }
+  closeDrawer();
+  updateFab();
+}
+
+// ════════════════════════════════════════
+//  TRACKER
+// ════════════════════════════════════════
+function switchFormTab(tab){
+  document.getElementById('form-onetime').classList.toggle('active', tab==='onetime');
+  document.getElementById('form-recurring').classList.toggle('active', tab==='recurring');
+  document.getElementById('tab-onetime-btn').classList.toggle('active', tab==='onetime');
+  document.getElementById('tab-recurring-btn').classList.toggle('active', tab==='recurring');
+}
+function changeMonth(dir){
+  viewMonth += dir;
+  if(viewMonth<0){viewMonth=11;viewYear--;}
+  if(viewMonth>11){viewMonth=0;viewYear++;}
+  updateMonthLabel();
+  if(autoApply) applyRecurringsToMonth(viewYear, viewMonth);
+  renderTracker();
+}
+function updateMonthLabel(){
+  const label = new Date(viewYear, viewMonth, 1).toLocaleDateString('en-US',{month:'long',year:'numeric'});
+  document.getElementById('month-label').textContent = label;
+  document.getElementById('page-title').textContent  = label;
+}
+function toggleAutoApply(){
+  autoApply = document.getElementById('recur-auto-apply').checked;
+  localStorage.setItem('autoApply', autoApply);
+  if(autoApply){ applyRecurringsToMonth(viewYear, viewMonth); renderTracker(); toast('Recurring transactions applied to this month.'); }
+}
+function applyRecurringsToMonth(year, month){
+  let changed=false;
+  recurrings.forEach(r=>{
+    if(!r.active) return;
+    getOccurrencesInMonth(r,year,month).forEach(dateStr=>{
+      const key=r.id+'_'+dateStr;
+      if(!transactions.some(t=>t.recurringKey===key)){
+        transactions.push({id:Date.now()+Math.random(),name:r.name,amount:r.amount,date:dateStr,type:r.type,cat:r.cat,note:r.note,recurringId:r.id,recurringKey:key});
+        changed=true;
+      }
+    });
+  });
+  if(changed) saveTxns();
+}
+function getOccurrencesInMonth(r,year,month){
+  const results=[];
+  const start=new Date(r.startDate+'T00:00:00');
+  const mStart=new Date(year,month,1), mEnd=new Date(year,month+1,0);
+  if(r.freq==='monthly'){
+    const d=new Date(year,month,Math.min(start.getDate(),mEnd.getDate()));
+    if(d>=start) results.push(toDateStr(d));
+  }else if(r.freq==='yearly'){
+    if(start.getMonth()===month){const d=new Date(year,month,start.getDate());if(d>=start)results.push(toDateStr(d));}
+  }else{
+    const step=r.freq==='weekly'?7:14;
+    let c=new Date(start);
+    while(c<mStart) c=new Date(c.getTime()+step*86400000);
+    while(c<=mEnd){ if(c>=start)results.push(toDateStr(c)); c=new Date(c.getTime()+step*86400000); }
+  }
+  return results;
+}
+function toDateStr(d){ return d.toISOString().split('T')[0]; }
+function getNextOccurrence(r){
+  const today=new Date(); today.setHours(0,0,0,0);
+  for(let m=0;m<=3;m++){
+    let y=today.getFullYear(), mo=today.getMonth()+m;
+    if(mo>11){y++;mo-=12;}
+    for(const d of getOccurrencesInMonth(r,y,mo)) if(new Date(d+'T00:00:00')>=today) return d;
+  }
+  return null;
+}
+function addTransaction(){
+  const name=document.getElementById('f-name').value.trim();
+  const amount=parseFloat(document.getElementById('f-amount').value);
+  const date=document.getElementById('f-date').value;
+  const type=document.getElementById('f-type').value;
+  const cat=document.getElementById('f-category').value;
+  const note=document.getElementById('f-note').value.trim();
+  if(!name){toast('Please enter a description.');return;}
+  if(!amount||amount<=0){toast('Please enter a valid amount.');return;}
+  if(!date){toast('Please pick a date.');return;}
+  transactions.push({id:Date.now(),name,amount,date,type,cat,note});
+  saveTxns(); renderTracker();
+  document.getElementById('f-name').value=''; document.getElementById('f-amount').value=''; document.getElementById('f-note').value='';
+  toast('Transaction added.');
+  if(isMobile()) closeDrawer();
+}
+function addRecurring(){
+  const name=document.getElementById('r-name').value.trim();
+  const amount=parseFloat(document.getElementById('r-amount').value);
+  const type=document.getElementById('r-type').value;
+  const cat=document.getElementById('r-category').value;
+  const freq=document.getElementById('r-freq').value;
+  const startDate=document.getElementById('r-start').value;
+  const note=document.getElementById('r-note').value.trim();
+  if(!name){toast('Please enter a description.');return;}
+  if(!amount||amount<=0){toast('Please enter a valid amount.');return;}
+  if(!startDate){toast('Please pick a start date.');return;}
+  recurrings.push({id:Date.now(),name,amount,type,cat,freq,startDate,note,active:true});
+  saveRecurrings(); renderRecurrings();
+  if(autoApply){ applyRecurringsToMonth(viewYear,viewMonth); renderTracker(); }
+  refreshCashflowPrefill();
+  document.getElementById('r-name').value=''; document.getElementById('r-amount').value=''; document.getElementById('r-note').value='';
+  toast('Recurring transaction saved.');
+  if(isMobile()) closeDrawer();
+}
+function toggleRecurring(id){
+  const r=recurrings.find(r=>r.id===id); if(!r)return;
+  r.active=!r.active; saveRecurrings(); renderRecurrings();
+  if(!r.active){
+    transactions=transactions.filter(t=>{
+      if(t.recurringId!==id)return true;
+      const d=new Date(t.date+'T00:00:00');
+      return !(d.getFullYear()===viewYear&&d.getMonth()===viewMonth);
+    });
+    saveTxns();
+  }else if(autoApply){ applyRecurringsToMonth(viewYear,viewMonth); }
+  renderTracker();
+  refreshCashflowPrefill();
+  toast(r.active?'Recurring re-enabled.':'Recurring paused.');
+}
+function deleteRecurring(id){
+  recurrings=recurrings.filter(r=>r.id!==id);
+  transactions=transactions.filter(t=>t.recurringId!==id);
+  saveRecurrings(); saveTxns(); renderRecurrings(); renderTracker();
+  refreshCashflowPrefill();
+  toast('Recurring deleted.');
+}
+function deleteTxn(id){ transactions=transactions.filter(t=>t.id!==id); saveTxns(); renderTracker(); }
+
+function addDebtTracker(){
+  const name=document.getElementById('d-name').value.trim();
+  const balance=parseFloat(document.getElementById('d-balance').value);
+  const rate=parseFloat(document.getElementById('d-rate').value);
+  const min=parseFloat(document.getElementById('d-min').value);
+  if(!name||!balance||!rate){toast('Fill in name, balance, and APR at minimum.');return;}
+  debts.push({id:Date.now(),name,balance,rate,min:min||0});
+  saveDebts(); renderDebtTracker(); renderPlannerDebtInputs(); runPlanner();
+  ['d-name','d-balance','d-rate','d-min'].forEach(id=>document.getElementById(id).value='');
+  toast('Debt added.');
+}
+function deleteDebtTracker(id){ debts=debts.filter(d=>d.id!==id); saveDebts(); renderDebtTracker(); renderPlannerDebtInputs(); runPlanner(); }
+
+function renderTracker(){
+  const monthTxns=transactions.filter(t=>{const d=new Date(t.date+'T00:00:00');return d.getFullYear()===viewYear&&d.getMonth()===viewMonth;});
+  const totalIncome=monthTxns.filter(t=>t.type==='credit').reduce((s,t)=>s+t.amount,0);
+  const totalSpend=monthTxns.filter(t=>t.type==='debit').reduce((s,t)=>s+t.amount,0);
+  const net=totalIncome-totalSpend;
+  document.getElementById('c-income').textContent=fmt(totalIncome);
+  document.getElementById('c-spend').textContent=fmt(totalSpend);
+  document.getElementById('c-net').textContent=(net>=0?'+':'')+fmt(net);
+  document.getElementById('c-count').textContent=monthTxns.length;
+  document.getElementById('sb-income').textContent=fmt(totalIncome);
+  document.getElementById('sb-spend').textContent=fmt(totalSpend);
+  const netEl=document.getElementById('sb-net');
+  netEl.textContent=(net>=0?'+':'')+fmt(net); netEl.className='stat-val '+(net>=0?'green':'red');
+  document.getElementById('net-card').className='card '+(net>=0?'green':'red');
+  document.getElementById('c-net').style.color=net>=0?'var(--accent)':'var(--red)';
+
+  const byCat={};
+  monthTxns.filter(t=>t.type==='debit').forEach(t=>byCat[t.cat]=(byCat[t.cat]||0)+t.amount);
+  const sortedCats=Object.entries(byCat).sort((a,b)=>b[1]-a[1]);
+  const maxAmt=sortedCats[0]?.[1]||1;
+  const CC=['#2d5a3d','#4a8060','#3d6b5a','#5c9070','#2e4a3a','#1d3828','#6aad80'];
+  document.getElementById('bar-rows').innerHTML=sortedCats.length
+    ?sortedCats.map(([cat,amt],i)=>`<div class="bar-row"><div class="bar-name">${cat}</div><div class="bar-track"><div class="bar-fill" style="width:${Math.round(amt/maxAmt*100)}%;background:${CC[i%CC.length]}"></div></div><div class="bar-amt">${fmt(amt)}</div></div>`).join('')
+    :'<div style="font-size:13px;color:var(--muted);padding:.5rem 0">No spending this month.</div>';
+  document.getElementById('sb-cats').innerHTML=sortedCats.slice(0,6).map(([cat,amt],i)=>`<div class="cat-item"><div class="cat-dot" style="background:${CC[i%CC.length]}"></div><div class="cat-item-name">${cat}</div><div class="cat-item-amt">${fmt(amt)}</div></div>`).join('')||'<div style="font-size:12px;color:#5a5750">No data yet.</div>';
+
+  const allCats=[...new Set(transactions.map(t=>t.cat))].sort();
+  const selCat=document.getElementById('filter-cat'); const prev=selCat.value;
+  selCat.innerHTML='<option value="">All categories</option>'+allCats.map(c=>`<option value="${c}" ${c===prev?'selected':''}>${c}</option>`).join('');
+
+  const search=document.getElementById('search').value.toLowerCase();
+  const fCat=document.getElementById('filter-cat').value;
+  const fType=document.getElementById('filter-type').value;
+  const visible=monthTxns.filter(t=>{
+    if(fCat&&t.cat!==fCat)return false;
+    if(fType&&t.type!==fType)return false;
+    if(search&&!t.name.toLowerCase().includes(search)&&!(t.note||'').toLowerCase().includes(search))return false;
+    return true;
+  }).sort((a,b)=>b.date.localeCompare(a.date));
+
+  const tbody=document.getElementById('txn-body');
+  if(visible.length===0){tbody.innerHTML=`<div class="empty-state"><b>No transactions found.</b><p>Use the sidebar form to add your first transaction.</p></div>`;editingTxnId=null;return;}
+  tbody.innerHTML=`<table><thead><tr><th style="width:105px">Date</th><th>Description</th><th style="width:140px">Category</th><th style="width:110px;text-align:right">Amount</th><th style="width:70px"></th></tr></thead><tbody>${visible.map(t=>{
+    if(t.id===editingTxnId) return editTxnRow(t);
+    return `<tr><td class="td-date">${fmtDate(t.date)}</td><td><div class="td-name">${esc(t.name)}${t.recurringId?'<span class="recur-badge">↻ recurring</span>':''}</div>${t.note?`<div class="td-note">${esc(t.note)}</div>`:''}</td><td class="td-cat"><span>${t.cat}</span></td><td class="td-amt ${t.type==='debit'?'out':'inc'}">${t.type==='debit'?'-':'+'}${fmt(t.amount)}</td><td><div style="display:flex;gap:4px;justify-content:flex-end"><button class="icon-btn" onclick="startEditTxn(${t.id})" title="Edit" style="color:var(--muted)">✎</button><button class="icon-btn" onclick="deleteTxn(${t.id})" title="Delete">×</button></div></td></tr>`;
+  }).join('')}</tbody></table>`;
+}
+
+// Inline edit row for a transaction
+function editTxnRow(t){
+  const catOpts=CATEGORIES.map(c=>`<option ${c===t.cat?'selected':''}>${c}</option>`).join('');
+  const inp='width:100%;font-family:var(--sans);font-size:12px;padding:5px 7px;border:1px solid var(--accent);border-radius:6px;background:var(--surface);color:var(--text);outline:none';
+  return `<tr style="background:var(--accent-lt)">
+    <td><input id="et-date" type="date" style="${inp}" value="${t.date}"/></td>
+    <td><input id="et-name" style="${inp};margin-bottom:4px" value="${esc(t.name)}" placeholder="Description"/>
+        <input id="et-note" style="${inp}" value="${esc(t.note||'')}" placeholder="Note (optional)"/></td>
+    <td><select id="et-cat" style="${inp}">${catOpts}</select></td>
+    <td><input id="et-amount" type="number" step="0.01" min="0" style="${inp};margin-bottom:4px" value="${t.amount}" placeholder="Amount"/>
+        <select id="et-type" style="${inp}"><option value="debit" ${t.type==='debit'?'selected':''}>Debit</option><option value="credit" ${t.type==='credit'?'selected':''}>Credit</option></select></td>
+    <td style="vertical-align:top"><div style="display:flex;gap:4px;justify-content:flex-end">
+      <button class="icon-btn" onclick="saveEditTxn(${t.id})" title="Save" style="color:var(--accent);font-size:15px">✓</button>
+      <button class="icon-btn" onclick="cancelEditTxn()" title="Cancel" style="color:var(--muted)">×</button>
+    </div></td>
+  </tr>`;
+}
+
+function startEditTxn(id){ editingTxnId=id; renderTracker(); }
+function cancelEditTxn(){ editingTxnId=null; renderTracker(); }
+
+function saveEditTxn(id){
+  const t=transactions.find(x=>x.id===id); if(!t)return;
+  const name=document.getElementById('et-name').value.trim();
+  const amount=parseFloat(document.getElementById('et-amount').value);
+  const date=document.getElementById('et-date').value;
+  if(!name){toast('Please enter a description.');return;}
+  if(!amount||amount<=0){toast('Please enter a valid amount.');return;}
+  if(!date){toast('Please pick a date.');return;}
+  t.name=name; t.amount=amount; t.date=date;
+  t.cat=document.getElementById('et-cat').value;
+  t.type=document.getElementById('et-type').value;
+  t.note=document.getElementById('et-note').value.trim();
+  // Editing an auto-applied recurring instance detaches it so the rule won't overwrite your change
+  if(t.recurringId){ delete t.recurringId; delete t.recurringKey; }
+  editingTxnId=null;
+  saveTxns(); renderTracker();
+  toast('Transaction updated.');
+}
+
+function renderRecurrings(){
+  const el=document.getElementById('recur-list');
+  if(recurrings.length===0){el.innerHTML='<div class="empty-state"><p>Save a recurring transaction using the sidebar form to see it here.</p></div>';editingRecurId=null;return;}
+  const fl={weekly:'Weekly',biweekly:'Every 2 wks',monthly:'Monthly',yearly:'Yearly'};
+  const hdr=`<div class="recur-row" style="background:#faf9f7;padding-top:6px;padding-bottom:6px"><span style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em">Name</span><span style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em">Amount</span><span style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em">Frequency</span><span style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em">Next date</span><span></span></div>`;
+  el.innerHTML=hdr+recurrings.map(r=>{
+    if(r.id===editingRecurId) return editRecurRow(r);
+    const next=getNextOccurrence(r);
+    return `<div class="recur-row" style="opacity:${r.active?'1':'0.45'}"><div><div class="recur-row-name">${esc(r.name)}</div><div class="recur-row-sub">${r.cat}${r.note?' · '+esc(r.note):''}</div></div><div class="recur-row-amt ${r.type==='debit'?'out':'inc'}">${r.type==='debit'?'-':'+'}${fmt(r.amount)}</div><div class="recur-row-freq">${fl[r.freq]||r.freq}</div><div class="recur-row-next">${next?fmtDate(next):'—'}</div><div style="display:flex;gap:6px;justify-content:flex-end;align-items:center"><button class="btn-sm" onclick="startEditRecur(${r.id})" title="Edit" style="font-size:12px;padding:5px 9px;background:var(--bg);color:var(--muted)">✎</button><button class="btn-sm" onclick="toggleRecurring(${r.id})" title="${r.active?'Pause':'Resume'}" style="font-size:13px;padding:5px 9px;">${r.active?'⏸':'▶'}</button><button class="btn-sm danger" onclick="deleteRecurring(${r.id})" title="Delete">×</button></div></div>`;
+  }).join('');
+}
+
+// Inline edit row for a recurring transaction
+function editRecurRow(r){
+  const catOpts=CATEGORIES.map(c=>`<option ${c===r.cat?'selected':''}>${c}</option>`).join('');
+  const freqOpts=[['weekly','Weekly'],['biweekly','Every 2 weeks'],['monthly','Monthly'],['yearly','Yearly']]
+    .map(([v,l])=>`<option value="${v}" ${v===r.freq?'selected':''}>${l}</option>`).join('');
+  const inp='width:100%;font-family:var(--sans);font-size:12px;padding:6px 8px;border:1px solid var(--accent);border-radius:6px;background:var(--surface);color:var(--text);outline:none';
+  return `<div class="recur-row" style="background:var(--accent-lt);align-items:start;padding-top:12px;padding-bottom:12px">
+    <div style="display:flex;flex-direction:column;gap:6px">
+      <input id="er-name" style="${inp}" value="${esc(r.name)}" placeholder="Description"/>
+      <select id="er-cat" style="${inp}">${catOpts}</select>
+      <input id="er-note" style="${inp}" value="${esc(r.note||'')}" placeholder="Note (optional)"/>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:6px">
+      <input id="er-amount" type="number" step="0.01" min="0" style="${inp}" value="${r.amount}" placeholder="Amount"/>
+      <select id="er-type" style="${inp}"><option value="debit" ${r.type==='debit'?'selected':''}>Debit</option><option value="credit" ${r.type==='credit'?'selected':''}>Credit</option></select>
+    </div>
+    <div><select id="er-freq" style="${inp}">${freqOpts}</select></div>
+    <div><input id="er-start" type="date" style="${inp}" value="${r.startDate}"/></div>
+    <div style="display:flex;gap:6px;justify-content:flex-end;align-items:start">
+      <button class="btn-sm" onclick="saveEditRecur(${r.id})" title="Save" style="font-size:13px;padding:5px 9px;background:var(--accent);color:#fff">✓</button>
+      <button class="btn-sm" onclick="cancelEditRecur()" title="Cancel" style="font-size:13px;padding:5px 9px;background:var(--bg);color:var(--muted)">×</button>
+    </div>
+  </div>`;
+}
+
+function startEditRecur(id){ editingRecurId=id; renderRecurrings(); }
+function cancelEditRecur(){ editingRecurId=null; renderRecurrings(); }
+
+function saveEditRecur(id){
+  const r=recurrings.find(x=>x.id===id); if(!r)return;
+  const name=document.getElementById('er-name').value.trim();
+  const amount=parseFloat(document.getElementById('er-amount').value);
+  const startDate=document.getElementById('er-start').value;
+  if(!name){toast('Please enter a description.');return;}
+  if(!amount||amount<=0){toast('Please enter a valid amount.');return;}
+  if(!startDate){toast('Please pick a start date.');return;}
+
+  // Remove previously auto-applied instances of this rule so they regenerate with new values
+  transactions=transactions.filter(t=>t.recurringId!==id);
+
+  r.name=name;
+  r.amount=amount;
+  r.cat=document.getElementById('er-cat').value;
+  r.type=document.getElementById('er-type').value;
+  r.freq=document.getElementById('er-freq').value;
+  r.startDate=startDate;
+  r.note=document.getElementById('er-note').value.trim();
+
+  editingRecurId=null;
+  saveRecurrings();
+  if(autoApply && r.active) applyRecurringsToMonth(viewYear,viewMonth);
+  saveTxns();
+  renderRecurrings(); renderTracker();
+  refreshCashflowPrefill();
+  toast('Recurring transaction updated.');
+}
+
+function renderDebtTracker(){
+  const sorted=[...debts].sort((a,b)=>b.rate-a.rate);
+  const list=document.getElementById('debt-list');
+  if(sorted.length===0){list.innerHTML='<div class="empty-state"><p>Add debts below to track balances.</p></div>';editingDebtId=null;return;}
+  const hdr=`<div class="debt-row" style="background:#faf9f7;padding-top:6px;padding-bottom:6px"><span style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em">Name</span><span style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em">Balance</span><span style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em">APR %</span><span style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em">Min pmt</span><span></span></div>`;
+  list.innerHTML=hdr+sorted.map((d,i)=>{
+    if(d.id===editingDebtId) return editDebtRow(d);
+    return `<div class="debt-row"><div class="debt-row-name">${esc(d.name)}${i===0?' <span style="font-size:10px;background:#fdf0ee;color:var(--red);border-radius:20px;padding:1px 7px;margin-left:6px">focus</span>':''}</div><div class="debt-row-bal">$${(+d.balance).toLocaleString()}</div><div class="debt-row-rate">${d.rate}%</div><div class="debt-row-min">${d.min>0?'$'+(+d.min).toLocaleString():'—'}</div><div style="display:flex;gap:6px;justify-content:flex-end;align-items:center"><button class="btn-sm" onclick="startEditDebt(${d.id})" title="Edit" style="font-size:12px;padding:5px 9px;background:var(--bg);color:var(--muted)">✎</button><button class="btn-sm danger" onclick="deleteDebtTracker(${d.id})" title="Remove">×</button></div></div>`;
+  }).join('');
+}
+
+function editDebtRow(d){
+  const inp='width:100%;font-family:var(--sans);font-size:12px;padding:6px 8px;border:1px solid var(--accent);border-radius:6px;background:var(--surface);color:var(--text);outline:none';
+  return `<div class="debt-row" style="background:var(--accent-lt)">
+    <input id="ed-name" style="${inp}" value="${esc(d.name)}" placeholder="Name"/>
+    <input id="ed-balance" type="number" step="100" min="0" style="${inp}" value="${d.balance}" placeholder="Balance"/>
+    <input id="ed-rate" type="number" step="0.1" min="0" style="${inp}" value="${d.rate}" placeholder="APR"/>
+    <input id="ed-min" type="number" step="10" min="0" style="${inp}" value="${d.min}" placeholder="Min"/>
+    <div style="display:flex;gap:6px;justify-content:flex-end;align-items:center">
+      <button class="btn-sm" onclick="saveEditDebt(${d.id})" title="Save" style="font-size:13px;padding:5px 9px;background:var(--accent);color:#fff">✓</button>
+      <button class="btn-sm" onclick="cancelEditDebt()" title="Cancel" style="font-size:13px;padding:5px 9px;background:var(--bg);color:var(--muted)">×</button>
+    </div>
+  </div>`;
+}
+
+function startEditDebt(id){ editingDebtId=id; renderDebtTracker(); }
+function cancelEditDebt(){ editingDebtId=null; renderDebtTracker(); }
+
+function saveEditDebt(id){
+  const d=debts.find(x=>x.id===id); if(!d)return;
+  const name=document.getElementById('ed-name').value.trim();
+  const balance=parseFloat(document.getElementById('ed-balance').value);
+  const rate=parseFloat(document.getElementById('ed-rate').value);
+  const min=parseFloat(document.getElementById('ed-min').value);
+  if(!name){toast('Please enter a name.');return;}
+  if(isNaN(balance)||balance<0){toast('Please enter a valid balance.');return;}
+  if(isNaN(rate)||rate<0){toast('Please enter a valid APR.');return;}
+  d.name=name; d.balance=balance; d.rate=rate; d.min=min||0;
+  editingDebtId=null;
+  saveDebts(); renderDebtTracker(); renderPlannerDebtInputs(); runPlanner();
+  toast('Debt updated.');
+}
+
+// ════════════════════════════════════════
+//  PLANNER
+// ════════════════════════════════════════
+function renderPlannerDebtInputs(){
+  document.getElementById('planner-debt-inputs').innerHTML=debts.map((d,i)=>`<div class="debt-input-row"><input type="text" value="${esc(d.name)}" oninput="updatePlannerDebt(${i},'name',this.value)" placeholder="Debt name"/><input type="number" value="${d.balance}" oninput="updatePlannerDebt(${i},'balance',this.value)" step="100" min="0"/><input type="number" value="${d.rate}" oninput="updatePlannerDebt(${i},'rate',this.value)" step="0.1" min="0"/><input type="number" value="${d.min}" oninput="updatePlannerDebt(${i},'min',this.value)" step="10" min="0"/><button class="icon-btn" onclick="addDebtRemove(${i})" title="Remove">×</button></div>`).join('');
+}
+function updatePlannerDebt(i,field,val){
+  debts[i][field]=(field==='name')?val:(parseFloat(val)||0);
+  saveDebts(); runPlanner(); renderDebtTracker();
+}
+function addDebtPlanner(){
+  debts.push({id:Date.now(),name:'',balance:0,rate:0,min:0});
+  renderPlannerDebtInputs(); saveDebts(); runPlanner(); renderDebtTracker();
+}
+function addDebtRemove(i){
+  debts.splice(i,1); renderPlannerDebtInputs(); saveDebts(); runPlanner(); renderDebtTracker();
+}
+
+function onAllocChange(changed){
+  let sav=+document.getElementById('pct-sav').value;
+  let inv=+document.getElementById('pct-inv').value;
+  if(sav+inv>100){ if(changed==='sav')inv=100-sav; else sav=100-inv;
+    document.getElementById('pct-sav').value=sav; document.getElementById('pct-inv').value=inv; }
+  syncAllocLabels(); runPlanner();
+}
+function syncAllocLabels(){
+  const sav=+document.getElementById('pct-sav').value;
+  const inv=+document.getElementById('pct-inv').value;
+  const debt=Math.max(0,100-sav-inv);
+  document.getElementById('pct-sav-val').textContent=sav+'%';
+  document.getElementById('pct-inv-val').textContent=inv+'%';
+  document.getElementById('pct-debt').value=debt;
+  document.getElementById('pct-debt-val').textContent=debt+'%';
+  document.getElementById('alloc-bar').innerHTML=`${sav>0?`<div class="alloc-seg" style="width:${sav}%;background:var(--accent)">${sav>=12?sav+'%':''}</div>`:''}${inv>0?`<div class="alloc-seg" style="width:${inv}%;background:var(--purple)">${inv>=12?inv+'%':''}</div>`:''}${debt>0?`<div class="alloc-seg" style="width:${debt}%;background:var(--red)">${debt>=12?debt+'%':''}</div>`:''}`;
+}
+
+function simulatePlanner(){
+  const income=(+document.getElementById('p-income').value||0)+(+document.getElementById('p-extra-income').value||0);
+  const expenses=+document.getElementById('p-expenses').value||0;
+  const savAPY=(+document.getElementById('p-sav-apy').value||0)/100/12;
+  const invAPY=(+document.getElementById('p-inv-apy').value||0)/100/12;
+  const pctSav=(+document.getElementById('pct-sav').value||0)/100;
+  const pctInv=(+document.getElementById('pct-inv').value||0)/100;
+  let savBal=+document.getElementById('p-sav-bal').value||0;
+  let invBal=+document.getElementById('p-inv-bal').value||0;
+  const chkBal=+document.getElementById('p-chk-bal').value||0;
+
+  let dc=debts.map(d=>({...d,balance:+d.balance,rate:+d.rate,min:+d.min}));
+  const totalMin=dc.reduce((s,d)=>s+d.min,0);
+  const surplus=income-expenses-totalMin;
+  const extraBase=Math.max(0,surplus)*Math.max(0,1-pctSav-pctInv);
+  const toSav=Math.max(0,surplus)*pctSav;
+  const toInv=Math.max(0,surplus)*pctInv;
+
+  const savHist=[savBal], invHist=[invBal], chkHist=[chkBal];
+  const perDebt=dc.map(d=>[d.balance]);
+  const totalDebtHist=[dc.reduce((s,d)=>s+d.balance,0)];
+  const netWorthHist=[chkBal+savBal+invBal-totalDebtHist[0]];
+  let paidOff={}, totalInterest=0, m=0;
+  const MAX=600;
+
+  while(m<MAX){
+    const rem=dc.reduce((s,d)=>s+d.balance,0);
+    savBal=savBal*(1+savAPY)+toSav;
+    invBal=invBal*(1+invAPY)+toInv;
+    if(rem>0.01){
+      const active=dc.map((d,idx)=>({...d,idx})).filter(d=>d.balance>0).sort((a,b)=>b.rate-a.rate);
+      const freedMin=dc.filter(d=>d.balance<=0.01).reduce((s,d)=>s+d.min,0);
+      let pool=extraBase+freedMin;
+      active.forEach((d,rank)=>{
+        let interest=dc[d.idx].balance*(d.rate/100/12);
+        totalInterest+=interest;
+        let pay=d.min+(rank===0?pool:0);
+        pay=Math.min(pay,dc[d.idx].balance+interest);
+        dc[d.idx].balance=Math.max(0,dc[d.idx].balance+interest-pay);
+        if(dc[d.idx].balance<=0.01&&!paidOff[d.idx])paidOff[d.idx]=m+1;
+      });
+    }
+    savHist.push(savBal); invHist.push(invBal); chkHist.push(chkBal);
+    const newTotal=Math.max(0,dc.reduce((s,d)=>s+d.balance,0));
+    totalDebtHist.push(newTotal);
+    dc.forEach((d,i)=>perDebt[i].push(Math.max(0,d.balance)));
+    netWorthHist.push(chkBal+savBal+invBal-newTotal);
+    m++;
+    if(dc.reduce((s,d)=>s+d.balance,0)<=0.01&&m>1){
+      for(let k=0;k<24;k++){
+        savBal=savBal*(1+savAPY)+toSav+extraBase;
+        invBal=invBal*(1+invAPY)+toInv;
+        savHist.push(savBal); invHist.push(invBal); chkHist.push(chkBal);
+        totalDebtHist.push(0); dc.forEach((d,i)=>perDebt[i].push(0));
+        netWorthHist.push(chkBal+savBal+invBal);
+      }
+      break;
+    }
+  }
+  return {months:m,surplus,savHist,invHist,chkHist,totalDebtHist,perDebt,netWorthHist,paidOff,totalInterest,savEnd:savBal,invEnd:invBal,chkBal};
+}
+
+function runPlanner(){
+  syncAllocLabels();
+  const income=(+document.getElementById('p-income').value||0)+(+document.getElementById('p-extra-income').value||0);
+  const expenses=+document.getElementById('p-expenses').value||0;
+  const totalMin=debts.reduce((s,d)=>s+(+d.min||0),0);
+  const surplus=income-expenses-totalMin;
+  document.getElementById('p-surplus').value=(surplus>=0?'+':'−')+'$'+Math.abs(surplus).toLocaleString();
+
+  const sim=simulatePlanner();
+  const el=document.getElementById('planner-results');
+  if(debts.length===0){el.innerHTML='<div class="panel"><div class="panel-body" style="text-align:center;color:var(--muted)">Add a debt above to see your payoff plan.</div></div>';return;}
+
+  const months=sim.months;
+  const years=Math.floor(months/12), rem=months%12;
+  const debtFreeStr=months>=600?'50+ yrs':`${years}y ${rem}m`;
+  const warnHtml=surplus<0?`<div class="warn"><span>⚠</span><div>Your minimum payments plus expenses exceed your income by $${Math.abs(surplus).toLocaleString()}/mo. The plan assumes only minimum payments can be made — reduce expenses to free up surplus.</div></div>`:'';
+
+  el.innerHTML=`${warnHtml}
+    <div class="grid3" style="margin-bottom:1.5rem">
+      <div class="metric red"><div class="m-label">Debt-free in</div><div class="m-val">${debtFreeStr}</div><div class="m-sub">${months>=600?'':months+' months'}</div></div>
+      <div class="metric amber"><div class="m-label">Total interest paid</div><div class="m-val">$${Math.round(sim.totalInterest).toLocaleString()}</div></div>
+      <div class="metric green"><div class="m-label">Savings at debt-free</div><div class="m-val">$${Math.round(sim.savHist[Math.min(months,sim.savHist.length-1)]).toLocaleString()}</div></div>
+      <div class="metric purple"><div class="m-label">Investments at debt-free</div><div class="m-val">$${Math.round(sim.invHist[Math.min(months,sim.invHist.length-1)]).toLocaleString()}</div></div>
+      <div class="metric blue"><div class="m-label">Net worth (proj. end)</div><div class="m-val">$${Math.round(sim.netWorthHist[sim.netWorthHist.length-1]).toLocaleString()}</div><div class="m-sub">${Math.round((sim.netWorthHist.length-1)/12)} yrs out</div></div>
+      <div class="metric"><div class="m-label">Monthly surplus</div><div class="m-val">$${Math.round(surplus).toLocaleString()}</div></div>
+    </div>
+    <div class="panel"><div class="panel-head"><h2>Debt balances over time</h2><span class="sub">each debt to zero</span></div><div class="panel-body"><div class="chart-legend" id="p-debt-legend"></div><div class="chart-box"><canvas id="pDebtChart" role="img" aria-label="Line chart of each debt balance declining to zero over time">Debt payoff projection.</canvas></div></div></div>
+    <div class="panel"><div class="panel-head"><h2>Accounts vs debt &amp; net worth</h2><span class="sub">checking, savings, investments, debt, net worth</span></div><div class="panel-body"><div class="chart-legend">
+      <span><span class="cl-line" style="border-color:#888780"></span>Checking</span>
+      <span><span class="cl-line" style="border-color:#2d5a3d"></span>Savings</span>
+      <span><span class="cl-dash" style="border-color:#6a4d9c"></span>Investments</span>
+      <span><span class="cl-line" style="border-color:#c0392b"></span>Total debt</span>
+      <span><span class="cl-line" style="border-color:#2f6db0;border-top-width:3px"></span>Net worth</span>
+    </div><div class="chart-box"><canvas id="pNetChart" role="img" aria-label="Line chart comparing checking, savings, investments, total debt, and net worth over time">Net worth projection.</canvas></div></div></div>
+    <div class="panel"><div class="panel-head"><h2>Payoff timeline</h2><span class="sub">order &amp; date each debt clears</span></div><div class="panel-body" id="p-timeline"></div></div>`;
+
+  renderPlannerTimeline(sim);
+  drawPlannerCharts(sim);
+}
+
+function renderPlannerTimeline(sim){
+  const ranked=debts.map((d,i)=>({...d,origIdx:i,paidMonth:sim.paidOff[i]})).filter(d=>+d.balance>0).sort((a,b)=>+b.rate-+a.rate);
+  document.getElementById('p-timeline').innerHTML=ranked.map((d,i)=>{const pm=d.paidMonth;return `<div class="tl-row"><div class="tl-rank ${i===0?'first':''}">${i+1}</div><div><div class="tl-name">${esc(d.name||'Unnamed')}</div><div class="tl-meta">${d.rate}% APR · $${(+d.balance).toLocaleString()} · min $${(+d.min).toLocaleString()}/mo</div></div><div class="tl-right"><div class="tl-when">${pm?`Month ${pm}`:'—'}</div><div class="tl-dur">${pm?`${Math.floor(pm/12)}y ${pm%12}m`:''}</div></div></div>`;}).join('');
+}
+
+function drawPlannerCharts(sim){
+  const len=sim.totalDebtHist.length;
+  const labels=Array.from({length:len},(_,i)=>i===0?'Now':(i%12===0?'Yr '+(i/12):''));
+  const ranked=debts.map((d,i)=>({d,i})).filter(x=>+x.d.balance>0).sort((a,b)=>+b.d.rate-+a.d.rate);
+  document.getElementById('p-debt-legend').innerHTML=ranked.map((x,j)=>`<span><span class="cl-line" style="border-color:${PCOLORS[j%PCOLORS.length]};${PDASHES[j%PDASHES.length].length?'border-top-style:dashed':''}"></span>${esc(x.d.name||'Debt '+(j+1))}</span>`).join('');
+
+  // Turn a data index into a readable month label for the tooltip title
+  const monthTitle=(items)=>{
+    if(!items.length) return '';
+    const i=items[0].dataIndex;
+    if(i===0) return 'Now';
+    const y=Math.floor(i/12), mo=i%12;
+    return y>0 ? `Year ${y}, month ${mo} (mo ${i})` : `Month ${i}`;
+  };
+  const money=v=>(v<0?'−':'')+'$'+Math.abs(Math.round(v)).toLocaleString();
+
+  // Shared interaction + tooltip config reused by both charts
+  const sharedInteraction={ mode:'index', intersect:false, axis:'x' };
+  const sharedTooltip={
+    enabled:true,
+    mode:'index',
+    intersect:false,
+    itemSort:(a,b)=>b.parsed.y-a.parsed.y,      // largest value listed first
+    backgroundColor:'rgba(28,26,23,0.94)',
+    titleColor:'#f0ede6', bodyColor:'#e4e0d8',
+    titleFont:{family:"'DM Sans',sans-serif",size:12,weight:'600'},
+    bodyFont:{family:"'DM Mono',monospace",size:12},
+    padding:10, cornerRadius:8, boxPadding:5, usePointStyle:true,
+    callbacks:{ title:monthTitle, label:c=>'  '+c.dataset.label+':  '+money(c.parsed.y) }
+  };
+  const hoverPoint={ pointRadius:0, pointHoverRadius:4, pointHoverBorderWidth:2, pointHoverBorderColor:'#fff' };
+
+  if(pcharts.debt)pcharts.debt.destroy();
+  pcharts.debt=new Chart(document.getElementById('pDebtChart'),{
+    type:'line',
+    data:{labels,datasets:ranked.map((x,j)=>({
+      label:x.d.name||'Debt '+(j+1),
+      data:sim.perDebt[x.i],
+      borderColor:PCOLORS[j%PCOLORS.length],
+      pointHoverBackgroundColor:PCOLORS[j%PCOLORS.length],
+      borderDash:PDASHES[j%PDASHES.length],
+      backgroundColor:'transparent',borderWidth:2,tension:.25,...hoverPoint
+    }))},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      interaction:sharedInteraction,
+      plugins:{legend:{display:false},tooltip:sharedTooltip},
+      scales:{
+        x:{ticks:{font:{size:11},color:'#8a8070'},grid:{color:'#f0eee8'}},
+        y:{ticks:{callback:v=>'$'+(v/1000).toFixed(0)+'k',font:{size:11},color:'#8a8070'},grid:{color:'#f0eee8'},beginAtZero:true}
+      }
+    }
+  });
+
+  if(pcharts.net)pcharts.net.destroy();
+  pcharts.net=new Chart(document.getElementById('pNetChart'),{
+    type:'line',
+    data:{labels,datasets:[
+      {label:'Checking',data:sim.chkHist,borderColor:'#888780',pointHoverBackgroundColor:'#888780',backgroundColor:'transparent',borderWidth:2,tension:.25,...hoverPoint},
+      {label:'Savings',data:sim.savHist,borderColor:'#2d5a3d',pointHoverBackgroundColor:'#2d5a3d',backgroundColor:'rgba(45,90,61,.06)',fill:true,borderWidth:2,tension:.25,...hoverPoint},
+      {label:'Investments',data:sim.invHist,borderColor:'#6a4d9c',pointHoverBackgroundColor:'#6a4d9c',borderDash:[6,3],backgroundColor:'transparent',borderWidth:2,tension:.25,...hoverPoint},
+      {label:'Total debt',data:sim.totalDebtHist,borderColor:'#c0392b',pointHoverBackgroundColor:'#c0392b',backgroundColor:'rgba(192,57,43,.06)',fill:true,borderWidth:2,tension:.25,...hoverPoint},
+      {label:'Net worth',data:sim.netWorthHist,borderColor:'#2f6db0',pointHoverBackgroundColor:'#2f6db0',backgroundColor:'transparent',borderWidth:3,tension:.25,...hoverPoint},
+    ]},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      interaction:sharedInteraction,
+      plugins:{legend:{display:false},tooltip:sharedTooltip},
+      scales:{
+        x:{ticks:{font:{size:11},color:'#8a8070'},grid:{color:'#f0eee8'}},
+        y:{ticks:{callback:v=>(v<0?'−':'')+'$'+Math.abs(v/1000).toFixed(0)+'k',font:{size:11},color:'#8a8070'},grid:{color:'#f0eee8'}}
+      }
+    }
+  });
+}
+
+// ════════ HELPERS ════════
+function fmt(n){return '$'+Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function fmtDate(str){const d=new Date(str+'T00:00:00');return d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'2-digit'});}
+function esc(s){return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+let toastTimer;
+function toast(msg){const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2500);}
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Enter'||!document.activeElement.closest('.sidebar'))return;
+  const panel=document.querySelector('.form-panel.active');
+  if(panel?.id==='form-onetime')addTransaction();
+  if(panel?.id==='form-recurring')addRecurring();
+});
+</script>
+</body>
+</html>
